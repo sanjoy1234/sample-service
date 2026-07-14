@@ -1,0 +1,11 @@
+{
+  "application": {
+    "name": "sample-service",
+    "uris": [
+      "sample-service.apps.internal"
+    ],
+    "application_id": "mock-sample-service"
+  },
+  "cf_api": "https://api.mock.pcf.internal",
+  "redis": []
+}

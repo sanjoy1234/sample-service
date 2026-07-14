@@ -1,0 +1,9 @@
+applications:
+- name: sample-service
+  memory: 256M
+  instances: 1
+  buildpacks:
+  - go_buildpack
+  routes:
+  - route: sample-service.apps.internal
+  services: []
