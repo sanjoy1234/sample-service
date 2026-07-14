@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample-service
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels: {app: sample-service}
+  template:
+    metadata:
+      labels: {app: sample-service}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: app
+        image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+        ports:
+        - name: http
+          containerPort: 8080
+        envFrom:
+        - configMapRef: {name: sample-service-config}
+        - secretRef: {name: sample-service-services}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        resources: {{- toYaml .Values.resources | nindent 10 }}
+        readinessProbe:
+          tcpSocket: {port: 8080}
+          initialDelaySeconds: 10
+        livenessProbe:
+          tcpSocket: {port: 8080}
+          initialDelaySeconds: 30
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sample-service
+spec:
+  type: ClusterIP
+  selector: {app: sample-service}
+  ports:
+  - name: http
+    port: {{ .Values.service.port }}
+    targetPort: {{ .Values.service.targetPort }}

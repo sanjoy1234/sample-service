@@ -1,0 +1,127 @@
+---
+# Source: sample-service/templates/networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sample-service
+spec:
+  podSelector:
+    matchLabels: {app: sample-service}
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - ports:
+    - protocol: TCP
+      port: 8080
+  egress:
+  - to:
+    - namespaceSelector: {}
+---
+# Source: sample-service/templates/pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: sample-service
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: sample-service}
+---
+# Source: sample-service/templates/secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: sample-service-services
+type: Opaque
+stringData:
+  SERVICE_BINDINGS: "{}"
+---
+# Source: sample-service/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sample-service-config
+data:
+  APP_ID: sample-service
+  PORT: "8080"
+---
+# Source: sample-service/templates/deployment.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: sample-service
+spec:
+  type: ClusterIP
+  selector: {app: sample-service}
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+---
+# Source: sample-service/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: sample-service}
+  template:
+    metadata:
+      labels: {app: sample-service}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: app
+        image: us-central1-docker.pkg.dev/MigrationFactory-migration-demo/MigrationFactory/sample-service:phase-b
+        ports:
+        - name: http
+          containerPort: 8080
+        envFrom:
+        - configMapRef: {name: sample-service-config}
+        - secretRef: {name: sample-service-services}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        resources:
+          limits:
+            cpu: 300m
+            memory: 384Mi
+          requests:
+            cpu: 25m
+            memory: 64Mi
+        readinessProbe:
+          tcpSocket: {port: 8080}
+          initialDelaySeconds: 10
+        livenessProbe:
+          tcpSocket: {port: 8080}
+          initialDelaySeconds: 30
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+# Source: sample-service/templates/hpa.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: sample-service
+spec:
+  minReplicas: 1
+  maxReplicas: 2
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: sample-service
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 75
